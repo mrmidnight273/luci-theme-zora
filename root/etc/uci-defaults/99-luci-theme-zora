@@ -1,0 +1,16 @@
+#!/bin/sh
+# Register the Zora theme with LuCI and make it the active theme.
+# uci-defaults scripts run once (first boot / package install) and are
+# deleted afterwards when they exit 0.
+
+uci -q batch <<-'UCI'
+	set luci.themes.Zora=/luci-static/zora
+	set luci.main.mediaurlbase=/luci-static/zora
+	commit luci
+UCI
+
+# Flush the LuCI index/template caches so the new theme is picked up
+# immediately without a reboot.
+rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache/ 2>/dev/null
+
+exit 0

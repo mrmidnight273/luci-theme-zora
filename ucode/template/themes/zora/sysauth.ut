@@ -1,0 +1,155 @@
+{#
+ luci-theme-zora — USS Montana NCC-1889 // Zora Core
+ Login page. Rendered by the dispatcher (themes/<theme>/sysauth) with
+ scope { duser, fuser }. This is a standalone document: it does not load
+ luci.js and keeps the form contract of luci-base's sysauth.ut
+ (POST luci_username / luci_password to the current URL).
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+{%
+	const boardinfo = ubus.call('system', 'board') ?? {};
+	const hostname = striptags(boardinfo.hostname ?? 'OpenWrt');
+	const release = boardinfo.release ?? {};
+
+	let https_ports = uci.get('uhttpd', 'main', 'listen_https') ?? [];
+
+	https_ports = uniq(filter(
+		map(
+			(type(https_ports) == 'string') ? split(https_ports, /\s+/) : https_ports,
+			e => +match(e, /\d+$/)?.[0]
+		),
+		p => (p >= 0 && p <= 65535)
+	));
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-theme="bridge">
+	<head>
+		<meta charset="utf-8">
+		<title>{{ hostname }} - {{ _('Authorization Required') }} - LuCI</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="color-scheme" content="dark">
+		<meta name="theme-color" content="#090D16">
+		<meta name="robots" content="noindex, nofollow">
+		<script>
+			(function (d) {
+				var m = 'bridge';
+				try {
+					var s = window.localStorage.getItem('zora.alert');
+					if (s === 'bridge' || s === 'black-alert' || s === 'red-alert')
+						m = s;
+				} catch (e) {}
+				d.documentElement.setAttribute('data-theme', m);
+			})(document);
+		</script>
+		<link rel="stylesheet" href="{{ media }}/cascade.css">
+		<link rel="icon" href="{{ media }}/favicon.svg" type="image/svg+xml" sizes="any">
+	</head>
+
+	<body class="z-login-page" data-page="sysauth">
+		<div class="z-space" aria-hidden="true">
+			<div class="z-stars z-stars-far"></div>
+			<div class="z-stars z-stars-mid"></div>
+			<div class="z-stars z-stars-near"></div>
+			<div class="z-subspace-grid"></div>
+			<div class="z-scanline"></div>
+		</div>
+
+		<main class="z-login">
+			<div class="z-login-card{{ fuser ? ' z-denied' : '' }}">
+				<svg class="z-login-emblem" viewBox="0 0 120 120" role="img" aria-label="USS MONTANA // NCC-1889">
+					<title>USS MONTANA // NCC-1889</title>
+					<polygon points="60,4 108.5,32 108.5,88 60,116 11.5,88 11.5,32" fill="none" stroke="currentColor" stroke-width="3"/>
+					<polygon points="60,14 99.8,37 99.8,83 60,106 20.2,83 20.2,37" fill="none" stroke="var(--z-secondary)" stroke-width="1.2" stroke-dasharray="3 4"/>
+					<g class="z-emblem-orbit">
+						<ellipse cx="60" cy="64" rx="44" ry="13" fill="none" stroke="var(--z-secondary)" stroke-width="2" transform="rotate(-16 60 64)"/>
+					</g>
+					<path d="M60 22 L83.5 87 L60 74 L36.5 87 Z" fill="currentColor"/>
+					<path d="M60 36 L72 70 L60 63.5 L48 70 Z" fill="var(--z-bg)" opacity=".55"/>
+					<circle cx="60" cy="56" r="4.5" fill="var(--z-bg)" stroke="var(--z-secondary)" stroke-width="1.5"/>
+					<rect x="38" y="94" width="44" height="10" fill="var(--z-card)"/>
+					<text x="60" y="101" text-anchor="middle" font-size="7.5" letter-spacing="1.6" fill="currentColor" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', monospace">NCC-1889</text>
+				</svg>
+
+				<h1 class="z-login-ship">USS MONTANA <span>//</span> NCC-1889</h1>
+				<p class="z-login-sub">ZORA NEURAL INTERFACE — COMMANDER AUTHORIZATION REQUIRED</p>
+
+				{% if (fuser): %}
+				<div class="z-login-error" role="alert">
+					<strong>ACCESS DENIED</strong>
+					<span>{{ _('Invalid username and/or password! Please try again.') }}</span>
+				</div>
+				{% endif %}
+
+				<form method="post" class="z-login-form" autocomplete="on">
+					<label class="z-field">
+						<span class="z-field-label">{{ _('Username') }}</span>
+						<input class="cbi-input-text" type="text" name="luci_username" value="{{ entityencode(fuser ?? duser, true) }}" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+					</label>
+					<label class="z-field">
+						<span class="z-field-label">{{ _('Password') }}</span>
+						<input class="cbi-input-password" type="password" name="luci_password" autocomplete="current-password" autofocus>
+					</label>
+					<button type="submit" class="btn cbi-button cbi-button-apply z-login-submit">
+						<span>{{ _('Log in') }}</span>
+						<span class="z-login-submit-code" aria-hidden="true">AUTH // ENGAGE</span>
+					</button>
+				</form>
+
+				<div class="z-login-meta">
+					<span>{{ entityencode(hostname, true) }}</span>
+					<span>{{ entityencode(release.description ?? release.distribution ?? 'OpenWrt', true) }}</span>
+				</div>
+			</div>
+
+			<div class="z-login-modes" role="group" aria-label="Alert mode">
+				<button type="button" data-zora-mode="bridge">OPS</button>
+				<button type="button" data-zora-mode="black-alert">BLACK ALERT</button>
+				<button type="button" data-zora-mode="red-alert">RED ALERT</button>
+			</div>
+		</main>
+
+		<script>
+			(function () {
+				var root = document.documentElement;
+
+				function sync() {
+					var cur = root.getAttribute('data-theme');
+					document.querySelectorAll('[data-zora-mode]').forEach(function (b) {
+						b.setAttribute('aria-pressed', b.getAttribute('data-zora-mode') === cur ? 'true' : 'false');
+					});
+				}
+
+				document.querySelectorAll('[data-zora-mode]').forEach(function (b) {
+					b.addEventListener('click', function () {
+						var m = b.getAttribute('data-zora-mode');
+						root.setAttribute('data-theme', m);
+						try { window.localStorage.setItem('zora.alert', m); } catch (e) {}
+						sync();
+					});
+				});
+
+				sync();
+
+				var pw = document.getElementsByName('luci_password')[0];
+				if (pw) pw.focus();
+
+				/* Same behaviour as luci-base: upgrade to HTTPS when uhttpd serves it. */
+				if (document.location.protocol != 'https:') {
+					{{ https_ports }}.forEach(function (port) {
+						var url = 'https://' + window.location.hostname + ':' + port + window.location.pathname;
+						var img = new Image();
+
+						img.onload = function () { window.location = url; };
+						img.src = 'https://' + window.location.hostname + ':' + port + '{{ resource }}/icons/loading.svg?' + Math.random();
+
+						setTimeout(function () { img.src = ''; }, 5000);
+					});
+				}
+			})();
+		</script>
+	</body>
+</html>

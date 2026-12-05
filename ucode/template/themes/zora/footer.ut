@@ -1,0 +1,30 @@
+{#
+ luci-theme-zora — USS Montana NCC-1889 // Zora Core
+ Theme footer. luci.js is loaded at this point, so `L` is available.
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+		{% if (!blank_page): %}
+				</div>{# /#maincontent #}
+
+				<footer class="z-footer">
+					<span class="z-footer-tag">ZORA CORE // LCARS 47</span>
+					<span class="z-footer-ver">
+						<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer">{{ version.luciname }} ({{ version.luciversion }})</a>
+						<span class="z-sep">/</span>
+						<a href="{{ entityencode(version.disturl ?? '#', true) }}" target="_blank" rel="noreferrer">{{ version.distname }} {{ version.distversion }} ({{ version.distrevision }})</a>
+						{% if (lua_active): %}
+						<span class="z-sep">/</span> {{ _('Lua compatibility mode active') }}
+						{% endif %}
+					</span>
+				</footer>
+			</div>{# /.main-right #}
+		</div>{# /.z-shell #}
+
+		<script>L.require('menu-zora');</script>
+		{% if (ctx.authsession): %}
+		<script>L.require('zora-telemetry');</script>
+		{% endif %}
+		{% endif %}
+	</body>
+</html>

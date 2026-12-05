@@ -1,0 +1,148 @@
+{#
+ luci-theme-zora — USS Montana NCC-1889 // Zora Core
+ Theme header. Included by luci-base's header.ut, which loads luci.js
+ immediately after this template, so nothing here may depend on `L`.
+ Licensed to the public under the Apache License 2.0.
+-#}
+
+{%
+	import { getuid, getspnam } from 'luci.core';
+
+	const boardinfo = ubus.call('system', 'board') ?? {};
+	const hostname = striptags(boardinfo.hostname ?? '?');
+	const pagetitle = striptags(node?.title ?? '');
+
+	http.prepare_content('text/html; charset=UTF-8');
+-%}
+
+<!DOCTYPE html>
+<html lang="{{ dispatcher.lang }}" data-theme="bridge">
+	<head>
+		<meta charset="utf-8">
+		<title>{{ hostname }}{{ pagetitle ? ` - ${pagetitle}` : '' }} - LuCI</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="color-scheme" content="dark">
+		<meta name="theme-color" content="#090D16">
+		<script>
+			/* Apply the saved alert mode before first paint (no flash of the wrong palette). */
+			(function (d) {
+				var m = 'bridge';
+				try {
+					var s = window.localStorage.getItem('zora.alert');
+					if (s === 'bridge' || s === 'black-alert' || s === 'red-alert')
+						m = s;
+				} catch (e) {}
+				d.documentElement.setAttribute('data-theme', m);
+			})(document);
+		</script>
+		<link rel="stylesheet" href="{{ media }}/cascade.css">
+		<link rel="icon" href="{{ media }}/favicon.svg" type="image/svg+xml" sizes="any">
+		{% if (node?.css): %}
+		<link rel="stylesheet" href="{{ resource }}/{{ node.css }}">
+		{% endif %}
+		{% if (css): %}
+		<style title="text/css">{{ css }}</style>
+		{% endif %}
+		<script src="{{ dispatcher.build_url('admin/translations', dispatcher.lang) }}"></script>
+		<script src="{{ resource }}/cbi.js"></script>
+	</head>
+
+	<body class="lang_{{ dispatcher.lang }} {{ entityencode(pagetitle, true) }}{{ blank_page ? ' z-blank' : '' }}" data-page="{{ entityencode(join('-', ctx.request_path), true) }}">
+		{% if (!blank_page): %}
+		<div class="z-shell">
+			<aside class="main-left" id="mainmenu" aria-label="{{ _('Main menu') }}">
+				<a class="z-brand" href="{{ dispatcher.build_url() }}">
+					<svg class="z-emblem" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+						<polygon points="32,3 57,17.5 57,46.5 32,61 7,46.5 7,17.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+						<polygon points="32,10 51,21 51,43 32,54 13,43 13,21" fill="none" stroke="var(--z-secondary)" stroke-width="1" stroke-dasharray="2 3"/>
+						<ellipse cx="32" cy="35" rx="23" ry="7" fill="none" stroke="var(--z-secondary)" stroke-width="1.5" transform="rotate(-16 32 35)"/>
+						<path d="M32 13 L44.5 47 L32 40 L19.5 47 Z" fill="currentColor"/>
+						<circle cx="32" cy="31" r="2.6" fill="var(--z-bg)"/>
+					</svg>
+					<span class="z-brand-text">
+						<span class="z-brand-ship">USS MONTANA</span>
+						<span class="z-brand-reg">NCC-1889 // ZORA CORE</span>
+					</span>
+				</a>
+				<ul id="modemenu" class="z-modemenu" style="display:none"></ul>
+				<nav class="z-nav">
+					<ul class="nav" id="topmenu" style="display:none"></ul>
+				</nav>
+				<div class="z-side-foot" aria-hidden="true">
+					<span>LCARS</span><span>{{ entityencode(hostname, true) }}</span>
+				</div>
+			</aside>
+			<div class="z-scrim" data-zora-nav-close></div>
+
+			<div class="main-right">
+				<header class="z-topbar">
+					<button class="z-navtoggle" type="button" aria-controls="mainmenu" aria-expanded="false" aria-label="{{ _('Toggle menu') }}" data-zora-nav-toggle>
+						<span></span><span></span><span></span>
+					</button>
+					<div class="z-topbar-title">
+						<span class="z-host">{{ hostname }}</span>
+						{% if (pagetitle): %}<span class="z-crumb">{{ pagetitle }}</span>{% endif %}
+					</div>
+					<div id="indicators" class="z-indicators"></div>
+				</header>
+
+				{% if (ctx.authsession): %}
+				<section id="zora-telemetry" class="z-telemetry" aria-label="Bridge telemetry" aria-live="off">
+					<div class="z-tm-badge" title="USS MONTANA // NCC-1889">
+						<span class="z-tm-ship">USS MONTANA</span>
+						<span class="z-tm-sep">//</span>
+						<span class="z-tm-reg">NCC-1889</span>
+					</div>
+					<dl class="z-tm-cell" data-tm="uptime" data-state="idle">
+						<dt>Uptime</dt><dd>--d --:--:--</dd>
+					</dl>
+					<dl class="z-tm-cell" data-tm="load" data-state="idle">
+						<dt>Load 1m</dt><dd>-.--</dd>
+					</dl>
+					<dl class="z-tm-cell" data-tm="wan" data-state="idle">
+						<dt>WAN</dt><dd>----</dd>
+					</dl>
+					<dl class="z-tm-cell" data-tm="ctrld" data-state="idle">
+						<dt>ctrld DNS</dt><dd>----</dd>
+					</dl>
+					<dl class="z-tm-cell" data-tm="sqm" data-state="idle">
+						<dt>SQM // CAKE</dt><dd>----</dd>
+					</dl>
+					<div class="z-tm-modes" role="group" aria-label="Alert mode">
+						<button type="button" data-zora-mode="bridge" aria-pressed="false">OPS</button>
+						<button type="button" data-zora-mode="black-alert" aria-pressed="false">BLACK ALERT</button>
+						<button type="button" data-zora-mode="red-alert" aria-pressed="false">RED ALERT</button>
+					</div>
+				</section>
+				{% endif %}
+
+				<div id="maincontent" class="container">
+					{% if (getuid() == 0 && getspnam('root')?.pwdp === '' && join('/', ctx.request_path) != 'admin/system/admin'): %}
+					<div class="alert-message warning">
+						<h4>{{ _('No password set!') }}</h4>
+						<p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
+						{% if (dispatcher.lookup("admin/system/admin")): %}
+						<div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/admin") }}">{{ _('Go to password configuration...') }}</a></div>
+						{% endif %}
+					</div>
+					{% endif %}
+
+					{% if (boardinfo.rootfs_type == "initramfs"): %}
+					<div class="alert-message warning">
+						<h4>{{ _('System running in recovery (initramfs) mode.') }}</h4>
+						<p>{{ _('No changes to settings will be stored and are lost after rebooting. This mode should only be used to install a firmware upgrade') }}</p>
+						{% if (dispatcher.lookup("admin/system/flash")): %}
+						<div class="right"><a class="btn" href="{{ dispatcher.build_url("admin/system/flash") }}">{{ _('Go to firmware upgrade...') }}</a></div>
+						{% endif %}
+					</div>
+					{% endif %}
+
+					<noscript>
+						<div class="alert-message warning">
+							<h4>{{ _('JavaScript required!') }}</h4>
+							<p>{{ _('You must enable JavaScript in your browser or LuCI will not work properly.') }}</p>
+						</div>
+					</noscript>
+
+					<div id="tabmenu" style="display:none"></div>
+		{% endif %}

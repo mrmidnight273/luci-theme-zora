@@ -1,0 +1,18 @@
+{
+	"luci-theme-zora": {
+		"description": "Grant read access to the Zora bridge telemetry strip",
+		"read": {
+			"ubus": {
+				"system": [ "info", "board" ],
+				"network.interface.wan": [ "status" ],
+				"service": [ "list" ],
+				"uci": [ "get" ],
+				"file": [ "list" ]
+			},
+			"uci": [ "sqm" ],
+			"file": {
+				"/var/run/sqm": [ "list" ]
+			}
+		}
+	}
+}
